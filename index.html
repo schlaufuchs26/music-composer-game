@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Melody Fall - Music Composition Game</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            max-width: 800px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+        }
+
+        .game-area {
+            background: #f8f9fa;
+            border: 2px solid #dee2e6;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(16, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            gap: 2px;
+            height: 300px;
+            width: 100%;
+        }
+
+        .note {
+            background: #007bff;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .note:hover {
+            background: #0056b3;
+            transform: scale(1.1);
+        }
+
+        .falling-note {
+            position: absolute;
+            background: #28a745;
+            border-radius: 4px;
+            width: calc(100% / 16 - 2px);
+            height: 20px;
+            animation: fall 2s linear;
+        }
+
+        @keyframes fall {
+            from {
+                transform: translateY(-100px);
+            }
+            to {
+                transform: translateY(300px);
+            }
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s ease;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        .note-selection {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 10px;
+        }
+
+        .note-btn {
+            width: 40px;
+            height: 40px;
+            border: 2px solid #007bff;
+            background: white;
+            color: #007bff;
+            border-radius: 5px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+
+        .note-btn.selected {
+            background: #007bff;
+            color: white;
+        }
+
+        .playback {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .playback-status {
+            font-size: 14px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Melody Fall</h1>
+        <p>Create melodies by placing notes on the grid. Notes will fall and play when they reach the bottom!</p>
+
+        <div class="controls">
+            <div class="note-selection">
+                <button class="note-btn" data-note="C">C</button>
+                <button class="note-btn" data-note="D">D</button>
+                <button class="note-btn" data-note="E">E</button>
+                <button class="note-btn" data-note="F">F</button>
+                <button class="note-btn" data-note="G">G</button>
+                <button class="note-btn" data-note="A">A</button>
+                <button class="note-btn" data-note="B">B</button>
+            </div>
+            <button onclick="startGame()">Start Game</button>
+            <button onclick="stopGame()">Stop</button>
+            <button onclick="clearGrid()">Clear</button>
+            <button onclick="playMelody()">Play Melody</button>
+        </div>
+
+        <div class="game-area">
+            <div class="grid" id="noteGrid"></div>
+        </div>
+
+        <div class="playback">
+            <span class="playback-status" id="playbackStatus">Ready to compose!</span>
+            <span id="currentNote"></span>
+        </div>
+    </div>
+
+    <script>
+        let grid = [];
+        let selectedNote = 'C';
+        let gameInterval;
+        let currentRow = 0;
+        let melody = [];
+
+        // Initialize the grid
+        function initGrid() {
+            const gridElement = document.getElementById('noteGrid');
+            grid = [];
+            
+            for (let row = 0; row < 8; row++) {
+                grid[row] = [];
+                for (let col = 0; col < 16; col++) {
+                    const noteElement = document.createElement('div');
+                    noteElement.className = 'note';
+                    noteElement.dataset.row = row;
+                    noteElement.dataset.col = col;
+                    noteElement.textContent = '';
+                    noteElement.addEventListener('click', placeNote);
+                    gridElement.appendChild(noteElement);
+                    grid[row][col] = noteElement;
+                }
+            }
+        }
+
+        // Place a note on the grid
+        function placeNote(e) {
+            const col = parseInt(e.target.dataset.col);
+            const row = parseInt(e.target.dataset.row);
+            
+            if (e.target.textContent === '') {
+                e.target.textContent = selectedNote;
+                e.target.style.background = '#28a745';
+                melody.push({ note: selectedNote, col: col, row: row });
+            } else {
+                e.target.textContent = '';
+                e.target.style.background = '#007bff';
+                // Remove from melody
+                melody = melody.filter(note => note.col !== col || note.row !== row);
+            }
+        }
+
+        // Select a note
+        document.querySelectorAll('.note-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                selectedNote = this.dataset.note;
+                document.querySelectorAll('.note-btn').forEach(b => b.classList.remove('selected'));
+                this.classList.add('selected');
+            });
+        });
+
+        // Start the game
+        function startGame() {
+            stopGame();
+            gameInterval = setInterval(moveNotesDown, 500);
+            document.getElementById('playbackStatus').textContent = 'Game started!';
+        }
+
+        // Stop the game
+        function stopGame() {
+            if (gameInterval) {
+                clearInterval(gameInterval);
+                gameInterval = null;
+                document.getElementById('playbackStatus').textContent = 'Game stopped.';
+            }
+        }
+
+        // Clear the grid
+        function clearGrid() {
+            stopGame();
+            grid.forEach(row => {
+                row.forEach(cell => {
+                    cell.textContent = '';
+                    cell.style.background = '#007bff';
+                });
+            });
+            melody = [];
+            currentRow = 0;
+            document.getElementById('playbackStatus').textContent = 'Grid cleared!';
+        }
+
+        // Move notes down
+        function moveNotesDown() {
+            // Check for notes that have reached the bottom
+            grid[7].forEach((cell, col) => {
+                if (cell.textContent !== '') {
+                    playNote(cell.textContent);
+                    cell.textContent = '';
+                    cell.style.background = '#007bff';
+                    // Remove from melody
+                    melody = melody.filter(note => note.col !== col || note.row !== 7);
+                }
+            });
+
+            // Move all notes down by one row
+            for (let row = 6; row >= 0; row--) {
+                for (let col = 0; col < 16; col++) {
+                    if (grid[row][col].textContent !== '') {
+                        grid[row + 1][col].textContent = grid[row][col].textContent;
+                        grid[row + 1][col].style.background = '#28a745';
+                        grid[row][col].textContent = '';
+                        grid[row][col].style.background = '#007bff';
+                        
+                        // Update melody positions
+                        const noteIndex = melody.findIndex(note => note.col === col && note.row === row);
+                        if (noteIndex !== -1) {
+                            melody[noteIndex].row = row + 1;
+                        }
+                    }
+                }
+            }
+
+            currentRow = (currentRow + 1) % 8;
+        }
+
+        // Play a note
+        function playNote(note) {
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            // Map note to frequency
+            const frequencies = {
+                'C': 261.63,  // C4
+                'D': 293.66,  // D4
+                'E': 329.63,  // E4
+                'F': 349.23,  // F4
+                'G': 392.00,  // G4
+                'A': 440.00,  // A4
+                'B': 493.88   // B4
+            };
+            
+            oscillator.frequency.value = frequencies[note] || 440;
+            oscillator.type = 'sine';
+            
+            gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.1);
+            
+            document.getElementById('currentNote').textContent = `Playing: ${note}`;
+            setTimeout(() => {
+                document.getElementById('currentNote').textContent = '';
+            }, 100);
+        }
+
+        // Play the entire melody
+        function playMelody() {
+            if (melody.length === 0) {
+                document.getElementById('playbackStatus').textContent = 'No melody to play!';
+                return;
+            }
+            
+            document.getElementById('playbackStatus').textContent = 'Playing melody...';
+            let noteIndex = 0;
+            
+            const playNextNote = () => {
+                if (noteIndex < melody.length) {
+                    playNote(melody[noteIndex].note);
+                    noteIndex++;
+                    setTimeout(playNextNote, 300); // 300ms between notes
+                } else {
+                    document.getElementById('playbackStatus').textContent = 'Melody complete!';
+                }
+            };
+            
+            playNextNote();
+        }
+
+        // Initialize the game
+        initGrid();
+    </script>
+</body>
+</html>
